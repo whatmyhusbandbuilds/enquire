@@ -491,7 +491,7 @@ function revealTyping(field) {
   ui.kbarShown = true;
   positionKbar();
   el.kbar.classList.add('is-shown');
-  if (isTouch() && field !== 'note') scrollToLetter(true);
+  if (isTouch() && field !== 'note') scrollToLetter(true, field);
 }
 
 /* ---------- moving between blanks ---------- */
@@ -531,8 +531,21 @@ function letterTarget() {
   if (need > el.page.offsetHeight) el.page.style.minHeight = need + 'px';
   return target;
 }
-function scrollToLetter(smooth) {
-  const target = letterTarget();
+/** While typing the number, also keep the Phone / Instagram switch clear of the bar above the keyboard. */
+function replyTarget(target) {
+  if (el.replyBy.hidden) return target;
+  const base = lockedAt !== null ? lockedAt : window.scrollY;
+  const vv = window.visualViewport;
+  const bottom = (vv ? vv.offsetTop + vv.height : window.innerHeight) - el.kbar.offsetHeight - 12;
+  const need = Math.ceil(el.replyBy.getBoundingClientRect().bottom + base - bottom);
+  if (need <= target) return target;
+  const pageTop = el.page.getBoundingClientRect().top + base;
+  const h = Math.ceil(need + window.innerHeight - pageTop);
+  if (h > el.page.offsetHeight) el.page.style.minHeight = h + 'px';
+  return need;
+}
+function scrollToLetter(smooth, field) {
+  const target = field === 'reply' ? replyTarget(letterTarget()) : letterTarget();
   if (Math.abs(window.scrollY - target) < 4) return; // already there (placed behind the sheet)
   window.scrollTo({ top: target, behavior: smooth && !reduceMotion() ? 'smooth' : 'auto' });
 }
