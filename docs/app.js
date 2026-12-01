@@ -3,6 +3,10 @@
 
 // The Google Apps Script web app URL (ends in /exec). See README.md, "Backend".
 const ENQUIRY_ENDPOINT = 'https://script.google.com/macros/s/AKfycbzo0kqI5dWam4mH3wij__ZmD4DDeDOioQPCmlLMHHHVSk7FdgxnQcS1rKfyBqdYhROrtg/exec';
+// A second home for each enquiry while the new wmhb app is being tried out (2 Dec 2026): the new tracker's own web app.
+// The page still answers to ENQUIRY_ENDPOINT alone. Once that has saved the enquiry, a copy goes here, quietly: nobody
+// waits for it, and if it fails nothing changes for the person. Set it to '' to switch the copy off.
+const COPY_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxCelu-LC38ofC3zWNnGrJfFM3VeH4injtC13eEpnJMNVqBjcvWzCToEE-aKsUI1wIe_w/exec';
 
 const IG_HANDLE = 'whatmyhusbandbuilds';
 const STORAGE_KEY = 'wmhb-enquiry-v1';
@@ -1123,8 +1127,31 @@ async function submit() {
     clearTimeout(timer);
   }
   ui.sending = false;
-  if (result && result.ok) showSent();
+  if (result && result.ok) { sendCopy(payload); showSent(); }
   else showFailed(result && result.error ? String(result.error) : '');
+}
+
+/**
+ * The same enquiry for the new tracker, worded the way the Enquiries tab holds it: "Phone 021…" or "Instagram @…",
+ * "12 December 2026" or "February 2027", and the venue on the message's first line. Only sent once the enquiry is safely
+ * saved. Nothing waits for it and nothing is shown if it fails.
+ */
+function sendCopy(p) {
+  if (!COPY_ENDPOINT || p.website) return;
+  try {
+    const m = parseWhen(p.when);
+    const date = p.when === 'not-sure' || !m ? 'Not sure yet' : (m[3] ? Number(m[3]) + ' ' : '') + MONTHS[Number(m[2]) - 1] + ' ' + m[1];
+    const arg = {
+      name: p.name,
+      contact: p.channel === 'phone' ? 'Phone ' + cleanPhone(p.phone) : 'Instagram @' + p.instagram,
+      type: p.event,
+      date: date,
+      message: [p.venue ? 'Venue: ' + p.venue : '', p.note].filter(Boolean).join('\n'),
+      copy: true
+    };
+    // No Content-Type header, as above. keepalive lets it finish even if the page is closed straight away.
+    fetch(COPY_ENDPOINT, { method: 'POST', body: JSON.stringify({ fn: 'enquire', arg: arg }), redirect: 'follow', cache: 'no-store', keepalive: true }).catch(() => {});
+  } catch (e) { /* the enquiry is already saved where it counts */ }
 }
 
 function showFailed(serverMsg) {
