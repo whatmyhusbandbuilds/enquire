@@ -28,6 +28,10 @@ const ENQUIRY_ENDPOINT = 'https://script.google.com/macros/s/.../exec';
 
 That is the web address of the **wmhb enquiries** Google Apps Script (its own project, separate from the wmhb app dashboard). The script is in `backend/Code.gs` on the laptop. It adds one row to the Enquiries tab and emails the alert. It never touches any other tab. The venue goes on the first line of the Message column ("Venue: Hamilton Gardens"), with their note underneath.
 
+## A copy for the new tracker (since 2 Dec 2026)
+
+While the new wmhb app is being tried out, each enquiry that saves is also sent, quietly, to the new tracker's own web app (`COPY_ENDPOINT` near the top of `docs/app.js`), so it shows in the new app too. The page still answers to `ENQUIRY_ENDPOINT` alone: the copy is sent after the enquiry is saved, nobody waits for it, and if it fails nothing changes for the person. Set `COPY_ENDPOINT` to `''` to switch it off. On swap day the two lines become one.
+
 ## Update the page
 
 1. Change the file (or open Claude Code in this folder and say what you want, for example "change the line under the headline").
