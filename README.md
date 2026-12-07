@@ -1,6 +1,6 @@
 # wmhb enquiry page
 
-The page people open from the link in the wmhb Instagram bio. They fill in a short letter and send it. Each enquiry lands as a new row on the **Enquiries** tab of the wmhb business tracker, with status New, and an alert email goes to the business inbox.
+The page people open from the link in the wmhb Instagram bio. They fill in a short letter and send it. Each enquiry lands as a new row on the **Enquiries** tab of the wmhb tracker (the one the wmhb app reads), with status New, and an alert email goes to the business inbox.
 
 **Live page:** https://wmhb.co.nz (the old address, whatmyhusbandbuilds.github.io/enquire/, forwards there)
 
@@ -26,11 +26,9 @@ Near the top of `docs/app.js` is this line:
 const ENQUIRY_ENDPOINT = 'https://script.google.com/macros/s/.../exec';
 ```
 
-That is the web address of the **wmhb enquiries** Google Apps Script (its own project, separate from the wmhb app dashboard). The script is in `backend/Code.gs` on the laptop. It adds one row to the Enquiries tab and emails the alert. It never touches any other tab. The venue goes on the first line of the Message column ("Venue: Hamilton Gardens"), with their note underneath.
+Since swap day (8 Dec 2026) that is the web address of the **wmhb app 2** Google Apps Script, the same back end the wmhb app uses. Its code is `new/Code.gs` in the whatmyhusbandbuilds/wmhb repo. For the enquiry page it does one thing, with no key: it adds one row to the Enquiries tab of the tracker (status New, got in touch by Website form) and emails the alert to the business inbox. Every other request to it needs the app's private key. The venue goes on the first line of the Message column ("Venue: Hamilton Gardens"), with their note underneath. It allows 15 enquiries an hour, and the hidden website field is a spam trap.
 
-## A copy for the new tracker (since 2 Dec 2026)
-
-While the new wmhb app is being tried out, each enquiry that saves is also sent, quietly, to the new tracker's own web app (`COPY_ENDPOINT` near the top of `docs/app.js`), so it shows in the new app too. The page still answers to `ENQUIRY_ENDPOINT` alone: the copy is sent after the enquiry is saved, nobody waits for it, and if it fails nothing changes for the person. Set `COPY_ENDPOINT` to `''` to switch it off. On swap day the two lines become one.
+Before swap day the page sent to the old **wmhb enquires** script, which wrote to the old "wmhb business tracker". That script and tracker are kept, untouched, as a backup.
 
 ## Update the page
 
@@ -45,25 +43,9 @@ While the new wmhb app is being tried out, each enquiry that saves is also sent,
 
 ## Update the backend (Code.gs)
 
-**Easiest: from the laptop.** The `backend/` folder is linked to the Apps Script project (it's called "wmhb enquires" in Apps Script) with Google's `clasp` tool, signed in as the business account. Open Claude Code in this folder and say what to change, or run these in a terminal in `backend/`:
+The back end is part of the wmhb app now. Change `new/Code.gs` in the wmhb repo, then in the **wmhb app 2** Apps Script project: paste in the new code, save, then **Deploy → Manage deployments → pencil (edit) → Version: New version → Deploy**. This keeps the same web address, so the page keeps working. Never use "New deployment" for an update: that makes a new address and the page would stop sending until `ENQUIRY_ENDPOINT` is changed.
 
-```
-clasp push
-clasp create-version "what changed"
-clasp update-deployment AKfycbzo0kqI5dWam4mH3wij__ZmD4DDeDOioQPCmlLMHHHVSk7FdgxnQcS1rKfyBqdYhROrtg --versionNumber <the new version number>
-```
-
-The last step keeps the same web address. To unlink the laptop from Google, run `clasp logout` (or remove "clasp" under Security → Third-party connections in the Google Account).
-
-**By hand in the browser:**
-
-1. Open the **wmhb enquiries** project at https://script.google.com, signed in as the business Google account only (an incognito window is easiest).
-2. Paste in the new code and save.
-3. **Deploy → Manage deployments → pencil (edit) → Version: New version → Deploy.**
-
-This keeps the same web address, so the page keeps working. Never use "New deployment" for an update: that makes a new address and the page would stop sending until `ENQUIRY_ENDPOINT` is changed.
-
-To add another alert address (for example Sara's), change `ALERT_TO` in `Code.gs` (addresses separated by commas) and redeploy as above.
+The alert email goes to the address in the script property `ALERT_TO` (addresses separated by commas). To add another address, for example Sara's, change that property in the project's settings.
 
 ## The wmhb.co.nz address
 
