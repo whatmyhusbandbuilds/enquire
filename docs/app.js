@@ -23,7 +23,7 @@ const el = {};
   'band-place', 'band-tag', 'fail', 'fail-title', 'fail-text', 'hero', 'letter', 'summary', 'summary-text',
   'conn-name', 'conn-like', 'conn-event', 'conn-when', 'conn-venue', 'conn-reply', 'punct-event', 'punct-when',
   'blank-name', 'blank-event', 'blank-when', 'blank-venue', 'blank-reply',
-  'field-name', 'field-venue', 'field-reply', 'in-name', 'in-venue', 'in-reply', 'label-reply', 'reply-by', 'by-phone', 'by-instagram',
+  'field-name', 'field-venue', 'field-reply', 'in-name', 'in-venue', 'in-reply', 'label-reply',
   'reply-msg', 'note-wrap', 'in-note', 'note-count', 'add-note', 'add-note-hint', 'saved', 'website',
   'step-hint', 'step-hint-tag', 'step-hint-text', 'tip', 'tip-text', 'view-letter', 'view-sent', 'ok-title',
   'ok-text', 'receipt-text', 'receipt-note', 'next-1', 'actions', 'send-btn', 'send-label', 'send-extra',
@@ -66,10 +66,10 @@ function load() {
   try { d = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (e) { d = null; }
   if (!d || typeof d !== 'object') return;
   const s = blankState();
-  ['name', 'venue', 'phone', 'instagram', 'note'].forEach((k) => { if (typeof d[k] === 'string') s[k] = d[k]; });
+  // Phone numbers only since 10 Dec 2026: a letter saved with an Instagram handle comes back asking for a number.
+  ['name', 'venue', 'phone', 'note'].forEach((k) => { if (typeof d[k] === 'string') s[k] = d[k]; });
   if (EVENTS.includes(d.event)) s.event = d.event;
   if (typeof d.when === 'string' && whenProblem(d.when) === '') s.when = d.when;
-  if (d.channel === 'instagram') s.channel = 'instagram';
   s.noteOpen = !!s.note;
   state = s;
 }
@@ -277,10 +277,6 @@ function render() {
   el.inVenue.parentNode.classList.toggle('is-error', !!bad.venue || (ui.editing === 'venue' && !!ui.fieldMsg));
   el.inReply.parentNode.classList.toggle('is-error', !!bad.reply && bad.reply.kind === 'invalid');
 
-  // reply by phone / instagram
-  el.replyBy.hidden = ui.editing !== 'reply';
-  el.byPhone.setAttribute('aria-pressed', String(state.channel === 'phone'));
-  el.byInstagram.setAttribute('aria-pressed', String(state.channel === 'instagram'));
   renderReplyMsg(bad.reply);
 
   // error summary (F7)
@@ -532,18 +528,9 @@ function letterTarget() {
   if (need > el.page.offsetHeight) el.page.style.minHeight = need + 'px';
   return target;
 }
-/** While typing the number, also keep the Phone / Instagram switch clear of the bar above the keyboard. */
+/** The Phone / Instagram switch used to sit under the number and needed room above the keyboard. It is gone (10 Dec 2026). */
 function replyTarget(target) {
-  if (el.replyBy.hidden) return target;
-  const base = lockedAt !== null ? lockedAt : window.scrollY;
-  const vv = window.visualViewport;
-  const bottom = (vv ? vv.offsetTop + vv.height : window.innerHeight) - el.kbar.offsetHeight - 12;
-  const need = Math.ceil(el.replyBy.getBoundingClientRect().bottom + base - bottom);
-  if (need <= target) return target;
-  const pageTop = el.page.getBoundingClientRect().top + base;
-  const h = Math.ceil(need + window.innerHeight - pageTop);
-  if (h > el.page.offsetHeight) el.page.style.minHeight = h + 'px';
-  return need;
+  return target;
 }
 function scrollToLetter(smooth, field) {
   const target = field === 'reply' ? replyTarget(letterTarget()) : letterTarget();
@@ -658,7 +645,7 @@ function editZoneHasFocus() {
   if (!a || a === document.body) return false;
   if (ui.editing === 'name') return a === el.inName || el.kbar.contains(a);
   if (ui.editing === 'venue') return a === el.inVenue || el.kbar.contains(a);
-  if (ui.editing === 'reply') return a === el.inReply || el.kbar.contains(a) || el.replyBy.contains(a) || el.replyMsg.contains(a);
+  if (ui.editing === 'reply') return a === el.inReply || el.kbar.contains(a) || el.replyMsg.contains(a);
   if (ui.editing === 'note') return a === el.inNote || el.kbar.contains(a);
   return false;
 }
@@ -718,25 +705,6 @@ function handleDone() {
     else el.addNote.focus({ preventScroll: true });
   } else if (f) {
     blankFor(f).focus({ preventScroll: true });
-  }
-}
-
-function setChannel(ch) {
-  if (state.channel === ch) return;
-  if (state.channel === 'phone') state.phone = el.inReply.value;
-  else state.instagram = el.inReply.value;
-  state.channel = ch;
-  configureReplyInput();
-  el.inReply.value = ch === 'phone' ? state.phone : igClean(state.instagram);
-  const g = el.inReply.parentNode;
-  if (g.dataset.floor) g.dataset.floor = el.inReply.placeholder;
-  syncGrow(el.inReply);
-  save();
-  render();
-  if (ui.editing === 'reply') {
-    // re-focus so the phone shows the right keyboard
-    el.inReply.blur();
-    el.inReply.focus({ preventScroll: true });
   }
 }
 
@@ -1261,9 +1229,6 @@ function wire() {
     render();
     whenKeyboardReady(() => revealTyping('note'), kbUp);
   });
-
-  el.byPhone.addEventListener('click', () => setChannel('phone'));
-  el.byInstagram.addEventListener('click', () => setChannel('instagram'));
 
   el.kbarBtn.addEventListener('click', () => {
     const mode = el.kbarBtn.dataset.mode;

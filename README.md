@@ -57,4 +57,5 @@ The alert email goes to the address in the script property `ALERT_TO` (addresses
 
 - Each letter is saved on the person's phone as they type, so a reload or a dropped connection loses nothing. It is cleared once the enquiry is sent.
 - If sending fails, people can try again or tap "Copy & send as a DM", which copies their letter and opens a DM to @whatmyhusbandbuilds.
+- People give a phone number only. The Phone / Instagram switch under the number was taken out on 10 Dec 2026, so every enquiry can be called or texted. A letter saved on someone's phone with an Instagram handle comes back asking for a number.
 - No analytics or trackers.
