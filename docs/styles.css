@@ -247,19 +247,6 @@ body.is-failed .letter { margin-top: 16px; }
 .grow input:focus-visible { box-shadow: none; }
 .grow.is-error { background: var(--error-soft); box-shadow: 0 0 0 1.5px var(--error); }
 
-/* reply by phone / instagram */
-.reply-by { margin-top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
-.reply-by-label { color: var(--ink-muted); }
-.toggle { display: inline-flex; padding: 4px; border: 1.5px solid var(--field-border); border-radius: var(--radius-pill); }
-.toggle-btn {
-  display: inline-flex; align-items: center; gap: 4px;
-  height: 36px; padding: 0 12px;
-  border-radius: var(--radius-pill);
-  color: var(--ink-muted);
-}
-.toggle-btn[aria-pressed="true"] { background: var(--yellow); color: var(--ink); font-weight: 600; }
-.toggle-btn:focus-visible { border-radius: var(--radius-pill); }
-
 .field-msg { margin-top: 8px; font-size: 14px; line-height: 1.4; color: var(--error); }
 .fix-btn {
   display: inline-flex; align-items: center; min-height: 44px;
