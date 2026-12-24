@@ -410,6 +410,7 @@ body.is-typing .actions { opacity: 0; visibility: hidden; pointer-events: none; 
 .kbar-text { flex: 1 1 auto; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-muted); min-width: 0; }
 .kbar-text.is-step { font-size: 13px; font-weight: 600; color: var(--ink); }
 .kbar .btn--small { flex: none; }
+@media (max-width: 345px) { .kbar[data-field="whats"] #kbar-text { display: none; } } /* no room beside the two buttons */
 
 /* ---------- sheets (F3, F4) ---------- */
 

@@ -26,7 +26,7 @@ Near the top of `docs/app.js` is this line:
 const ENQUIRY_ENDPOINT = 'https://script.google.com/macros/s/.../exec';
 ```
 
-Since swap day (8 Dec 2026) that is the web address of the **wmhb app 2** Google Apps Script, the same back end the wmhb app uses. Its code is `new/Code.gs` in the whatmyhusbandbuilds/wmhb repo. For the enquiry page it does one thing, with no key: it adds one row to the Enquiries tab of the tracker (status New, got in touch by Website form) and emails the alert to the business inbox. Every other request to it needs the app's private key. The venue goes on the first line of the Message column ("Venue: Hamilton Gardens"), with their note underneath. It allows 15 enquiries an hour, and the hidden website field is a spam trap.
+Since swap day (8 Dec 2026) that is the web address of the **wmhb app 2** Google Apps Script, the same back end the wmhb app uses. Its code is `new/Code.gs` in the whatmyhusbandbuilds/wmhb repo. For the enquiry page it does one thing, with no key: it adds one row to the Enquiries tab of the tracker (status New, got in touch by Website form) and emails the alert to the business inbox. Every other request to it needs the app's private key. The venue goes on the first line of the Message column ("Venue: Hamilton Gardens"), then "WhatsApp: 021 …" when they gave a number, with their note underneath. It allows 15 enquiries an hour, and the hidden website field is a spam trap.
 
 Before swap day the page sent to the old **wmhb enquires** script, which wrote to the old "wmhb business tracker". That script and tracker are kept, untouched, as a backup.
 
@@ -57,5 +57,6 @@ The alert email goes to the address in the script property `ALERT_TO` (addresses
 
 - Each letter is saved on the person's phone as they type, so a reload or a dropped connection loses nothing. It is cleared once the enquiry is sent.
 - If sending fails, people can try again or tap "Copy & send as a DM", which copies their letter and opens a DM to @whatmyhusbandbuilds.
-- People give one way to reach them: their email (since 25 Dec 2026). To ask for a phone number again, change `REPLY_BY` at the top of `docs/app.js` from `'email'` to `'phone'`. An email with a common slip (gmial.com, .con) gets a one-tap fix. A letter saved on someone's phone the other way comes back asking for this one, with the rest kept.
+- People give their WhatsApp number, or tap "No WhatsApp", and their email (since 25 Dec 2026). To ask for a phone number instead, set `REPLY_BY` at the top of `docs/app.js` to `'phone'` and `ASK_WHATSAPP` to `false`. An email with a common slip (gmial.com, .con) gets a one-tap fix. A letter saved on someone's phone the other way comes back asking for this one, with the rest kept.
+- The page promises "we'll be in contact soon", with no number of hours or days.
 - No analytics or trackers.
