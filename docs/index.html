@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>wmhb · check your date</title>
-<meta name="description" content="Video guestbook hire in Auckland and Hamilton. Tell us your names, your event and your date. It takes 30 seconds and we reply within a day.">
+<meta name="description" content="Video guestbook hire in Auckland and Hamilton. Tell us your names, your event and your date. It takes 30 seconds and we’ll be in contact soon.">
 <meta name="theme-color" content="#F1C22D">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="wmhb">
@@ -88,7 +88,7 @@
       </section>
     </div>
 
-    <p class="blanks-hint"><span class="blanks-hint-swatch" aria-hidden="true"></span><span>Fill in the 5 yellow blanks, then tap Send.</span></p>
+    <p class="blanks-hint"><span class="blanks-hint-swatch" aria-hidden="true"></span><span>Fill in the <span id="blank-count">6</span> yellow blanks, then tap Send.</span></p>
 
     <section class="card letter" id="letter" aria-label="Your enquiry">
       <div class="summary" id="summary" role="alert" tabindex="-1" hidden>
@@ -100,8 +100,7 @@
         <span class="slot" id="slot-name"><button type="button" class="blank" id="blank-name" data-field="name"></button><span class="field" id="field-name" hidden><label for="in-name" class="vh">Your name</label><span class="grow"><input id="in-name" type="text" size="1" maxlength="60" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="your name"></span></span></span>.
         <span id="conn-like">I'd</span> like the guestbook for<span id="conn-event"> a</span>
         <span class="keep"><button type="button" class="blank blank--pick" id="blank-event" data-field="event" aria-haspopup="dialog"></button><span id="punct-event"></span></span><span id="conn-when"> around </span><span class="keep"><button type="button" class="blank blank--pick" id="blank-when" data-field="when" aria-haspopup="dialog"></button><span id="punct-when"></span></span><span id="conn-venue"> at </span><span class="slot" id="slot-venue"><button type="button" class="blank" id="blank-venue" data-field="venue"></button><span class="field" id="field-venue" hidden><label for="in-venue" class="vh">Your venue</label><span class="grow"><input id="in-venue" type="text" size="1" maxlength="80" autocomplete="off" autocapitalize="words" enterkeyhint="next" placeholder="your venue"></span></span></span>.
-        <span id="conn-reply">Email me at</span>
-        <span class="slot" id="slot-reply"><button type="button" class="blank" id="blank-reply" data-field="reply"></button><span class="field" id="field-reply" hidden><label for="in-reply" class="vh" id="label-reply">Your email address</label><span class="grow"><input id="in-reply" type="text" size="1" inputmode="email" maxlength="80" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="your email"></span></span></span><span id="punct-reply"></span>
+        <span class="slot" id="slot-whats"><span id="conn-whats">WhatsApp me on </span><button type="button" class="blank" id="blank-whats" data-field="whats"></button><span class="field" id="field-whats" hidden><label for="in-whats" class="vh">Your WhatsApp number</label><span class="grow"><input id="in-whats" type="tel" size="1" inputmode="tel" maxlength="20" autocomplete="tel" enterkeyhint="next" placeholder="your number"></span></span></span><span id="conn-reply"> or email me at </span><span class="slot" id="slot-reply"><button type="button" class="blank" id="blank-reply" data-field="reply"></button><span class="field" id="field-reply" hidden><label for="in-reply" class="vh" id="label-reply">Your email address</label><span class="grow"><input id="in-reply" type="text" size="1" inputmode="email" maxlength="80" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="your email"></span></span></span><span id="punct-reply"></span>
       </p>
 
       <p class="field-msg" id="reply-msg" hidden></p>
@@ -118,7 +117,7 @@
       <div class="hp" aria-hidden="true" inert><label for="website">Leave this empty</label><input id="website" name="hp-website" type="text" tabindex="-1" autocomplete="off"></div>
     </section>
 
-    <p class="step-hint" id="step-hint" hidden><span class="tag" id="step-hint-tag">1 of 5</span><span id="step-hint-text">First names are perfect</span></p>
+    <p class="step-hint" id="step-hint" hidden><span class="tag" id="step-hint-tag">1 of 6</span><span id="step-hint-text">First names are perfect</span></p>
     <p class="tip" id="tip"><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg><span id="tip-text">Tap the first blank. The rest open one after another.</span></p>
   </div>
 
@@ -140,7 +139,7 @@
       <h2 class="next-title">what happens next</h2>
       <ol>
         <li><span class="num">1</span><span id="next-1">We check your month is free</span></li>
-        <li><span class="num">2</span><span>We send a quote within 24 hours</span></li>
+        <li><span class="num">2</span><span>We’ll be in contact soon with your quote</span></li>
         <li><span class="num">3</span><span>You decide, no obligation</span></li>
       </ol>
     </section>
@@ -157,7 +156,7 @@
     </button>
     <a class="btn btn--primary" id="ig-btn" href="https://instagram.com/whatmyhusbandbuilds" hidden><svg class="ic ic--xl" aria-hidden="true"><use href="#i-instagram"/></svg>Back to Instagram</a>
     <a class="btn btn--secondary" id="dm-btn" href="https://ig.me/m/whatmyhusbandbuilds" hidden><svg class="ic ic--xl" aria-hidden="true"><use href="#i-instagram"/></svg><span id="dm-label">Copy &amp; send as a DM</span></a>
-    <p class="actions-note" id="actions-note" aria-live="polite">No account · no payment · we reply within a day</p>
+    <p class="actions-note" id="actions-note" aria-live="polite">No account · no payment · we’ll be in contact soon</p>
   </div>
 </div>
 
@@ -180,7 +179,7 @@
     <div class="sheet-page" id="sheet-event">
       <div class="sheet-head">
         <div>
-          <p class="sheet-step">2 of 5</p>
+          <p class="sheet-step" data-step="event">2 of 6</p>
           <h2 class="sheet-title" id="sheet-event-title">what are you celebrating?</h2>
           <p class="sheet-hint" id="sheet-event-hint">Tap one. The date picker opens next.</p>
         </div>
@@ -201,7 +200,7 @@
     <div class="sheet-page" id="sheet-when" hidden>
       <div class="sheet-head">
         <div>
-          <p class="sheet-step">3 of 5</p>
+          <p class="sheet-step" data-step="when">3 of 6</p>
           <h2 class="sheet-title" id="sheet-when-title">when's your event?</h2>
           <p class="sheet-hint">Pick the month, then the day.</p>
         </div>
@@ -216,7 +215,7 @@
       <div class="sheet-head">
         <div>
           <button type="button" class="sheet-back" id="day-back"><svg class="ic ic--back" aria-hidden="true"><use href="#i-arrow"/></svg>Months</button>
-          <p class="sheet-step">3 of 5</p>
+          <p class="sheet-step" data-step="when">3 of 6</p>
           <h2 class="sheet-title" id="sheet-day-title">which day?</h2>
           <p class="sheet-hint" id="sheet-day-hint"></p>
         </div>

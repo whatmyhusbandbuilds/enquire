@@ -7,6 +7,8 @@ const ENQUIRY_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxCelu-LC38ofC
 
 // What the last blank asks for: 'email' or 'phone'. This one word changes the whole page.
 const REPLY_BY = 'email';
+// Also ask for a WhatsApp number, with "No WhatsApp" for people who don't use it. false takes the blank out.
+const ASK_WHATSAPP = true;
 
 const IG_HANDLE = 'whatmyhusbandbuilds';
 const STORAGE_KEY = 'wmhb-enquiry-v1';
@@ -15,18 +17,21 @@ const TIMEOUT_MS = 15000;
 const EVENTS = ['Wedding', 'Engagement', 'Birthday', 'Baby shower', 'Corporate', 'Market', 'Something else'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const ORDER = ['name', 'event', 'when', 'venue', 'reply'];
+const ORDER = ['name', 'event', 'when', 'venue', 'whats', 'reply'].filter((f) => f !== 'whats' || ASK_WHATSAPP);
+const stepOf = (field) => (ORDER.indexOf(field) + 1) + ' of ' + ORDER.length;
 const VENUE_MSG = 'Add where it is. A suburb or town is fine.';
 const VENUE_UNSURE = 'Not sure yet'; // what the tracker gets when they tap "Not sure yet" on the venue
+const WHATS_NONE = 'none'; // kept when they tap "No WhatsApp"
+const WHATS_MSG = 'Add your full WhatsApp number, like 021 123 4567. Start an overseas one with +.';
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 const $ = (id) => document.getElementById(id);
 const el = {};
 [
   'band-place', 'band-tag', 'fail', 'fail-title', 'fail-text', 'hero', 'letter', 'summary', 'summary-text',
-  'conn-name', 'conn-like', 'conn-event', 'conn-when', 'conn-venue', 'conn-reply', 'punct-event', 'punct-when', 'punct-reply',
-  'blank-name', 'blank-event', 'blank-when', 'blank-venue', 'blank-reply',
-  'field-name', 'field-venue', 'field-reply', 'in-name', 'in-venue', 'in-reply', 'label-reply',
+  'conn-name', 'conn-like', 'conn-event', 'conn-when', 'conn-venue', 'conn-whats', 'conn-reply', 'punct-event', 'punct-when', 'punct-reply',
+  'blank-name', 'blank-event', 'blank-when', 'blank-venue', 'blank-whats', 'blank-reply',
+  'field-name', 'field-venue', 'field-whats', 'field-reply', 'in-name', 'in-venue', 'in-whats', 'in-reply', 'slot-whats', 'label-reply',
   'reply-msg', 'note-wrap', 'in-note', 'note-count', 'add-note', 'add-note-hint', 'saved', 'website',
   'step-hint', 'step-hint-tag', 'step-hint-text', 'tip', 'tip-text', 'view-letter', 'view-sent', 'ok-title',
   'ok-text', 'receipt-text', 'receipt-note', 'next-1', 'actions', 'send-btn', 'send-label', 'send-extra',
@@ -39,7 +44,7 @@ const el = {};
 
 /* ---------- state ---------- */
 
-const blankState = () => ({ name: '', event: '', when: '', venue: '', phone: '', email: '', note: '', noteOpen: false });
+const blankState = () => ({ name: '', event: '', when: '', venue: '', whats: '', phone: '', email: '', note: '', noteOpen: false });
 let state = blankState();
 
 const ui = {
@@ -70,7 +75,7 @@ function load() {
   if (!d || typeof d !== 'object') return;
   const s = blankState();
   // A letter saved with the other way to reply comes back asking for this one. The rest of it is kept.
-  ['name', 'venue', 'phone', 'email', 'note'].forEach((k) => { if (typeof d[k] === 'string') s[k] = d[k]; });
+  ['name', 'venue', 'whats', 'phone', 'email', 'note'].forEach((k) => { if (typeof d[k] === 'string') s[k] = d[k]; });
   if (EVENTS.includes(d.event)) s.event = d.event;
   if (typeof d.when === 'string' && whenProblem(d.when) === '') s.when = d.when;
   s.noteOpen = !!s.note;
@@ -124,18 +129,28 @@ function article(ev) {
 }
 /** "Aroha & Sam" or "Aroha and Sam" write as we, anyone else as I. */
 const venueUnsure = () => state.venue.trim() === VENUE_UNSURE;
+const noWhats = () => state.whats === WHATS_NONE;
 const isPlural = () => /&|\sand\s/i.test(state.name);
 const byEmail = REPLY_BY === 'email';
 const replyValue = () => state[REPLY_BY].trim();
-/** "Email me at", "Email us at" for two people, or "Call or text". */
-const replyWords = () => (byEmail ? 'Email ' + (isPlural() ? 'us' : 'me') + ' at' : 'Call or text');
-const cleanPhone = (p) => String(p || '').replace(/[\s()-]/g, '');
+const meUs = () => (isPlural() ? 'us' : 'me');
+/** The words before the WhatsApp blank: "WhatsApp me on". None when they tapped "No WhatsApp", which is the blank's own text. */
+const whatsWords = () => (noWhats() ? '' : 'WhatsApp ' + meUs() + ' on ');
+/** The words before the last blank: "Email me at", "or email me at" after a WhatsApp number, ", just email me at" with none, or "Call or text". */
+const replyWords = () => {
+  const words = byEmail ? 'email ' + meUs() + ' at' : 'call or text';
+  return !ASK_WHATSAPP ? words[0].toUpperCase() + words.slice(1) : noWhats() ? ', just ' + words : ' or ' + words;
+};
+const cleanPhone = (p) => String(p || '').replace(/[\s().-]/g, '');
+/** A New Zealand number, or any country's when it starts with +. */
+function whatsOk(v) { return /^(0[2-9]\d{7,9}|(\+|00)?64[2-9]\d{7,9}|(\+|00)[1-9]\d{7,14})$/.test(cleanPhone(v)); }
 
 function isEmpty(field) {
   if (field === 'name') return !state.name.trim();
   if (field === 'event') return !state.event;
   if (field === 'when') return !state.when;
   if (field === 'venue') return !state.venue.trim();
+  if (field === 'whats') return !state.whats.trim();
   if (field === 'reply') return !replyValue();
   return true;
 }
@@ -161,6 +176,10 @@ function problems() {
   const venue = state.venue.trim();
   if (!venue) out.push({ field: 'venue', kind: 'missing', label: 'your venue' });
   else if (venue.length < 2) out.push({ field: 'venue', kind: 'invalid', msg: VENUE_MSG });
+  if (ASK_WHATSAPP) {
+    if (!state.whats.trim()) out.push({ field: 'whats', kind: 'missing', label: 'your WhatsApp' });
+    else if (!noWhats() && !whatsOk(state.whats)) out.push({ field: 'whats', kind: 'invalid', msg: WHATS_MSG });
+  }
   const rp = replyProblem();
   if (rp) out.push({ field: 'reply', kind: rp.kind, msg: rp.msg, label: byEmail ? 'your email' : 'your phone number' });
   return out;
@@ -218,7 +237,7 @@ function toast(msg) {
 /* ---------- render ---------- */
 
 const REPLY_HINT = byEmail ? 'your email' : 'your number';
-const FIELD_NAME = { name: 'Your name', event: 'Event', when: 'Date', venue: 'Your venue', reply: byEmail ? 'Your email' : 'Your number' };
+const FIELD_NAME = { name: 'Your name', event: 'Event', when: 'Date', venue: 'Your venue', whats: 'Your WhatsApp number', reply: byEmail ? 'Your email' : 'Your number' };
 
 function paintBlank(btn, field, o) {
   btn.className = 'blank' + (o.pick ? ' blank--pick' : '') + (o.filled ? ' is-filled' : '') +
@@ -252,7 +271,8 @@ function render() {
   el.connWhen.textContent = state.when === 'not-sure' ? ' ' : !state.when || isExact(state.when) ? ' on ' : ' around ';
   el.punctWhen.textContent = venueUnsure() || state.when === 'not-sure' ? ',' : '';
   el.connVenue.textContent = venueUnsure() ? ' ' : ' at ';
-  el.connReply.textContent = replyWords();
+  el.connWhats.textContent = whatsWords();
+  el.connReply.textContent = replyWords() + ' ';
   el.punctReply.textContent = byEmail ? '' : '.'; // a long email would push the full stop onto a line of its own
 
   // blanks
@@ -270,6 +290,9 @@ function render() {
   paintBlank(el.blankVenue, 'venue', {
     text: venueUnsure() ? 'venue still to decide' : state.venue.trim() || 'your venue', filled: !isEmpty('venue'), error: !!bad.venue
   });
+  paintBlank(el.blankWhats, 'whats', {
+    text: noWhats() ? 'No WhatsApp' : state.whats.trim() || 'your number', filled: !isEmpty('whats'), error: !!bad.whats
+  });
   paintBlank(el.blankReply, 'reply', {
     text: replyValue() || REPLY_HINT, filled: !isEmpty('reply'), error: !!bad.reply
   });
@@ -279,10 +302,13 @@ function render() {
   el.fieldName.hidden = ui.editing !== 'name';
   el.blankVenue.hidden = ui.editing === 'venue';
   el.fieldVenue.hidden = ui.editing !== 'venue';
+  el.blankWhats.hidden = ui.editing === 'whats';
+  el.fieldWhats.hidden = ui.editing !== 'whats';
   el.blankReply.hidden = ui.editing === 'reply';
   el.fieldReply.hidden = ui.editing !== 'reply';
   el.inName.parentNode.classList.toggle('is-error', !!bad.name || (ui.editing === 'name' && !!ui.fieldMsg));
   el.inVenue.parentNode.classList.toggle('is-error', !!bad.venue || (ui.editing === 'venue' && !!ui.fieldMsg));
+  el.inWhats.parentNode.classList.toggle('is-error', !!bad.whats || (ui.editing === 'whats' && !!ui.fieldMsg));
   el.inReply.parentNode.classList.toggle('is-error', !!bad.reply && bad.reply.kind === 'invalid');
 
   renderReplyMsg(bad.reply);
@@ -301,7 +327,7 @@ function render() {
   // note
   el.noteWrap.hidden = !state.noteOpen;
   const allFilled = filled === ORDER.length;
-  el.addNote.hidden = state.noteOpen || ['name', 'venue', 'reply'].includes(ui.editing) || (ui.failed && allFilled);
+  el.addNote.hidden = state.noteOpen || TEXT_FIELDS.includes(ui.editing) || (ui.failed && allFilled);
   el.addNoteHint.textContent = allFilled ? '· venue, guests, ideas' : '· optional';
   el.addNote.disabled = ui.sending;
   el.inNote.readOnly = ui.sending;
@@ -314,7 +340,7 @@ function render() {
   el.stepHint.hidden = ui.editing !== 'name';
   el.stepHint.classList.toggle('is-error', !!ui.fieldMsg);
   el.stepHintTag.hidden = !!ui.fieldMsg;
-  el.stepHintTag.textContent = '1 of 5';
+  el.stepHintTag.textContent = stepOf('name');
   el.stepHintText.textContent = ui.fieldMsg || 'First names are perfect';
   const fixing = probs.length > 0;
   el.tip.hidden = !!ui.editing || ui.failed || (!fixing && allFilled);
@@ -340,6 +366,7 @@ function renderReplyMsg(problem) {
   const box = el.replyMsg;
   box.textContent = '';
   box.hidden = true;
+  if (ui.editing === 'whats' && ui.fieldMsg) { box.textContent = ui.fieldMsg; box.hidden = false; }
   if (ui.editing !== 'reply') return;
   let msg = '';
   let fix = '';
@@ -395,14 +422,15 @@ function renderActions(probs, filled) {
   } else if (filled === ORDER.length) {
     note.append(icon('check'), 'All ' + ORDER.length + ' blanks done · tap any to change it');
   } else if (filled === 0) {
-    note.textContent = 'No account · no payment · we reply within a day';
+    note.textContent = 'No account · no payment · we\u2019ll be in contact soon';
   } else {
     const left = ORDER.length - filled;
     note.textContent = left + ' blank' + (left > 1 ? 's' : '') + ' left';
   }
 }
 
-const STEP_LABEL = { event: "what you're celebrating", when: 'your date', venue: 'where it is', reply: 'how to reach you' };
+const STEP_LABEL = { event: "what you're celebrating", when: 'your date', venue: 'where it is', whats: 'your WhatsApp', reply: byEmail ? 'your email' : 'how to reach you' };
+const SKIP = { venue: 'Not sure yet', whats: 'No WhatsApp' }; // the bar's second button, for a blank they can leave open
 
 function renderKbar() {
   const k = el.kbar;
@@ -415,12 +443,15 @@ function renderKbar() {
   if (ui.editing === 'venue') {
     if (ui.chain && nextEmpty('venue')) mode = 'next';
     text = ui.fieldMsg ? 'A suburb or town is fine.' : 'No venue yet?';
+  } else if (ui.editing === 'whats') {
+    if (ui.chain && nextEmpty('whats')) mode = 'next';
+    text = 'So we can call';
   } else if (ui.editing === 'name') {
     const next = ui.chain ? nextEmpty(ui.editing) : '';
     if (next) { text = 'Next: ' + STEP_LABEL[next]; mode = 'next'; }
-    else { tag = '1 of 5'; text = 'Your name'; }
+    else { tag = stepOf('name'); text = 'Your name'; }
   } else if (ui.editing === 'reply') {
-    tag = '5 of 5'; text = 'Last one'; mode = 'send';
+    tag = stepOf('reply'); text = 'Last one'; mode = 'send';
   } else {
     text = 'Your note is optional';
   }
@@ -429,7 +460,9 @@ function renderKbar() {
   el.kbarText.textContent = text;
   el.kbarText.parentNode.classList.toggle('is-step', !!tag);
   el.kbarText.parentNode.classList.toggle('is-error', ui.editing === 'venue' && !!ui.fieldMsg);
-  el.kbarUnsure.hidden = ui.editing !== 'venue';
+  k.dataset.field = ui.editing;
+  el.kbarUnsure.hidden = !SKIP[ui.editing];
+  el.kbarUnsure.textContent = SKIP[ui.editing] || '';
   el.kbarLabel.textContent = mode === 'next' ? 'Next' : mode === 'send' ? 'Send' : 'Done';
   // SVG elements have no .hidden property, so set the attribute
   el.kbarIcNext.toggleAttribute('hidden', mode !== 'next');
@@ -505,9 +538,9 @@ function nextEmpty(from) {
 }
 
 function blankFor(field) {
-  return { name: el.blankName, event: el.blankEvent, when: el.blankWhen, venue: el.blankVenue, reply: el.blankReply }[field];
+  return { name: el.blankName, event: el.blankEvent, when: el.blankWhen, venue: el.blankVenue, whats: el.blankWhats, reply: el.blankReply }[field];
 }
-const TEXT_FIELDS = ['name', 'venue', 'reply'];
+const TEXT_FIELDS = ['name', 'venue', 'whats', 'reply'];
 
 /** keyboardUp: a text field had focus a moment ago, so the keyboard is already open. */
 function openStep(field, keyboardUp) {
@@ -547,7 +580,7 @@ function keepPageHeight() {
   if (h > (parseFloat(el.page.style.minHeight) || 0)) el.page.style.minHeight = h + 'px';
 }
 
-/* ---------- text fields: name, venue, reply, note ---------- */
+/* ---------- text fields: name, venue, WhatsApp, reply, note ---------- */
 
 function syncGrow(input) {
   const g = input.parentNode;
@@ -582,6 +615,9 @@ function startEdit(field, keyboardUp) {
   } else if (field === 'venue') {
     input = el.inVenue;
     input.value = venueUnsure() ? '' : state.venue;
+  } else if (field === 'whats') {
+    input = el.inWhats;
+    input.value = noWhats() ? '' : state.whats;
   } else if (field === 'reply') {
     input = el.inReply;
     configureReplyInput();
@@ -611,6 +647,7 @@ function endEdit() {
   if (!f) return;
   if (f === 'name') state.name = el.inName.value.trim();
   if (f === 'venue') state.venue = el.inVenue.value.trim();
+  if (f === 'whats') state.whats = el.inWhats.value.trim();
   if (f === 'reply') state[REPLY_BY] = el.inReply.value.trim();
   if (f === 'note') {
     state.note = el.inNote.value.replace(/\s+$/, '');
@@ -634,6 +671,7 @@ function editZoneHasFocus() {
   if (!a || a === document.body) return false;
   if (ui.editing === 'name') return a === el.inName || el.kbar.contains(a);
   if (ui.editing === 'venue') return a === el.inVenue || el.kbar.contains(a);
+  if (ui.editing === 'whats') return a === el.inWhats || el.kbar.contains(a);
   if (ui.editing === 'reply') return a === el.inReply || el.kbar.contains(a) || el.replyMsg.contains(a);
   if (ui.editing === 'note') return a === el.inNote || el.kbar.contains(a);
   return false;
@@ -648,14 +686,14 @@ function onFieldBlur() {
   }
 }
 
-/** Next (or Return) on the name or venue field: check it, then carry on to the next empty blank. */
+/** Next (or Return) on the name, venue or WhatsApp field: check it, then carry on to the next empty blank. */
 function handleNext() {
   const field = ui.editing;
-  if (field !== 'name' && field !== 'venue') return;
-  const input = field === 'name' ? el.inName : el.inVenue;
+  const input = { name: el.inName, venue: el.inVenue, whats: el.inWhats }[field];
+  if (!input) return;
   const v = input.value.trim();
-  if (field === 'name' ? !v : v.length < 2) {
-    ui.fieldMsg = field === 'name' ? "Add your name so we know who's writing." : VENUE_MSG;
+  if (field === 'name' ? !v : field === 'venue' ? v.length < 2 : !whatsOk(v)) {
+    ui.fieldMsg = field === 'name' ? "Add your name so we know who's writing." : field === 'venue' ? VENUE_MSG : WHATS_MSG;
     render();
     input.focus({ preventScroll: true });
     return;
@@ -671,18 +709,20 @@ function handleNext() {
   }
 }
 
-/** "Not sure yet" in the bar above the keyboard while the venue is open. */
-function handleVenueUnsure() {
-  if (ui.editing !== 'venue') return;
-  el.inVenue.value = VENUE_UNSURE;
-  const next = ui.chain ? nextEmpty('venue') : '';
+/** The bar's second button: "Not sure yet" for the venue, "No WhatsApp" for the WhatsApp number. */
+function handleSkip() {
+  const field = ui.editing;
+  if (!SKIP[field]) return;
+  const input = field === 'venue' ? el.inVenue : el.inWhats;
+  input.value = field === 'venue' ? VENUE_UNSURE : WHATS_NONE;
+  const next = ui.chain ? nextEmpty(field) : '';
   endEdit();
   if (next) {
     openStep(next, true);
   } else {
     ui.chain = false;
-    el.inVenue.blur();
-    blankFor('venue').focus({ preventScroll: true });
+    input.blur();
+    blankFor(field).focus({ preventScroll: true });
   }
 }
 
@@ -865,12 +905,13 @@ function closeSheet(after) {
 
 /* iPhones only open the keyboard for a field focused during the tap itself. The page behind the sheet
    can't take focus until the sheet has closed, so a stand-in field inside the sheet takes it now and
-   hands it to the venue or reply field once the sheet has slid away. */
+   hands it to the next text field once the sheet has slid away. */
 function holdKeyboard(field) {
   if (!isTouch() || !canAnimate()) return; // without the slide the field is focused straight away
   const p = el.kbProxy;
-  p.type = field === 'reply' && !byEmail ? 'tel' : 'text';
-  p.inputMode = field !== 'reply' ? 'text' : byEmail ? 'email' : 'tel';
+  const tel = field === 'whats' || (field === 'reply' && !byEmail);
+  p.type = tel ? 'tel' : 'text';
+  p.inputMode = tel ? 'tel' : field === 'reply' ? 'email' : 'text';
   p.disabled = false;
   p.focus({ preventScroll: true });
 }
@@ -910,7 +951,7 @@ function choose(field, value) {
   const next = ui.chain ? nextEmpty(field) : '';
   if (next === 'when') { turnSheet('when'); return; }
   if (!next) ui.chain = false;
-  if (next === 'venue' || next === 'reply') {
+  if (TEXT_FIELDS.includes(next)) {
     holdKeyboard(next);
     placeLetterBehindSheet();
   }
@@ -1006,6 +1047,7 @@ function letterSegments() {
   if (state.when === 'not-sure') { t(', '); b(whenText(state.when)); } else { t(isExact(state.when) ? ' on ' : ' around '); b(whenText(state.when)); }
   if (venueUnsure()) { t(', '); b('venue still to decide'); } else { t(state.when === 'not-sure' ? ', at ' : ' at '); b(state.venue.trim()); }
   t('. ');
+  if (ASK_WHATSAPP) { t(whatsWords()); b(noWhats() ? 'No WhatsApp' : state.whats.trim()); }
   t(replyWords() + ' '); b(replyValue());
   t('.');
   return s;
@@ -1053,6 +1095,7 @@ async function submit() {
     event: state.event,
     when: state.when,
     venue: state.venue.trim(),
+    whats: ASK_WHATSAPP && !noWhats() ? state.whats.trim() : '',
     reply: replyValue(),
     note: state.note.trim(),
     website: el.website.value
@@ -1084,7 +1127,7 @@ async function submit() {
 
 /**
  * The enquiry worded the way the Enquiries tab holds it: "Phone 021…" or the email on its own, "12 December 2026" or
- * "February 2027", and the venue on the message's first line. website is the hidden spam trap: the script saves
+ * "February 2027", and the venue on the message's first line, with "WhatsApp: 021 …" under it. website is the hidden spam trap: the script saves
  * nothing when it is filled in.
  */
 function enquiryArg(p) {
@@ -1095,7 +1138,7 @@ function enquiryArg(p) {
     contact: byEmail ? p.reply : 'Phone ' + cleanPhone(p.reply),
     type: p.event,
     date: date,
-    message: [p.venue ? 'Venue: ' + p.venue : '', p.note].filter(Boolean).join('\n'),
+    message: [p.venue ? 'Venue: ' + p.venue : '', p.whats ? 'WhatsApp: ' + p.whats : '', p.note].filter(Boolean).join('\n'),
     website: p.website
   };
 }
@@ -1114,9 +1157,11 @@ function showFailed(serverMsg) {
 
 function showSent() {
   const name = state.name.trim();
-  const ok = (byEmail ? "We'll email you at" : "We'll text or call you on") + ' <b>' + esc(replyValue()) + '</b>';
-  el.okText.innerHTML = 'Thanks, ' + esc(name) + '. ' + ok + ', usually the same evening and always within a day.' +
-    (byEmail ? ' Check your junk folder if you can\u2019t see it.' : '');
+  const at = [];
+  if (ASK_WHATSAPP && !noWhats()) at.push('on WhatsApp at <b>' + esc(state.whats.trim()) + '</b>');
+  at.push((byEmail ? 'by email at' : 'on') + ' <b>' + esc(replyValue()) + '</b>');
+  el.okText.innerHTML = 'Thanks, ' + esc(name) + '. We\u2019ll be in contact soon, ' + at.join(' or ') + '.' +
+    (byEmail ? ' Check your junk folder for our email.' : '');
   el.receiptText.innerHTML = '"' + letterHTML() + '"';
   const note = state.note.trim();
   el.receiptNote.hidden = !note;
@@ -1166,6 +1211,7 @@ function wire() {
   el.blankEvent.addEventListener('click', () => onBlankTap('event'));
   el.blankWhen.addEventListener('click', () => onBlankTap('when'));
   el.blankVenue.addEventListener('click', () => onBlankTap('venue'));
+  el.blankWhats.addEventListener('click', () => onBlankTap('whats'));
   el.blankReply.addEventListener('click', () => onBlankTap('reply'));
 
   // buttons that must not take focus away from the open text field (keeps the keyboard up)
@@ -1185,6 +1231,13 @@ function wire() {
     save();
     render();
   });
+  el.inWhats.addEventListener('input', () => {
+    state.whats = el.inWhats.value;
+    syncGrow(el.inWhats);
+    if (ui.fieldMsg) ui.fieldMsg = '';
+    save();
+    render();
+  });
   el.inReply.addEventListener('input', () => {
     state[REPLY_BY] = el.inReply.value;
     syncGrow(el.inReply);
@@ -1193,7 +1246,7 @@ function wire() {
   });
   el.inNote.addEventListener('input', () => { state.note = el.inNote.value; save(); render(); });
 
-  [el.inName, el.inVenue, el.inReply, el.inNote].forEach((i) => {
+  [el.inName, el.inVenue, el.inWhats, el.inReply, el.inNote].forEach((i) => {
     i.addEventListener('blur', onFieldBlur);
     i.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { e.preventDefault(); handleDone(); }
@@ -1253,7 +1306,7 @@ function wire() {
   });
   el.dayUnsure.addEventListener('click', () => choose('when', ui.dayMonth));
   el.dayBack.addEventListener('click', () => { if (sheet.state === 'open') turnSheet('when', true); });
-  el.kbarUnsure.addEventListener('click', handleVenueUnsure);
+  el.kbarUnsure.addEventListener('click', handleSkip);
   el.notSure.addEventListener('click', () => choose('when', 'not-sure'));
 
   if (window.visualViewport) {
@@ -1264,4 +1317,7 @@ function wire() {
 
 load();
 wire();
+el.slotWhats.hidden = !ASK_WHATSAPP;
+document.querySelectorAll('[data-step]').forEach((t) => { t.textContent = stepOf(t.dataset.step); });
+$('blank-count').textContent = ORDER.length;
 render();
