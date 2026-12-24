@@ -5,6 +5,9 @@
 // It saves the enquiry on the Enquiries tab and emails the alert. This is its one public job: it needs no key for it.
 const ENQUIRY_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxCelu-LC38ofC3zWNnGrJfFM3VeH4injtC13eEpnJMNVqBjcvWzCToEE-aKsUI1wIe_w/exec';
 
+// What the last blank asks for: 'email' or 'phone'. This one word changes the whole page.
+const REPLY_BY = 'email';
+
 const IG_HANDLE = 'whatmyhusbandbuilds';
 const STORAGE_KEY = 'wmhb-enquiry-v1';
 const TIMEOUT_MS = 15000;
@@ -21,7 +24,7 @@ const $ = (id) => document.getElementById(id);
 const el = {};
 [
   'band-place', 'band-tag', 'fail', 'fail-title', 'fail-text', 'hero', 'letter', 'summary', 'summary-text',
-  'conn-name', 'conn-like', 'conn-event', 'conn-when', 'conn-venue', 'conn-reply', 'punct-event', 'punct-when',
+  'conn-name', 'conn-like', 'conn-event', 'conn-when', 'conn-venue', 'conn-reply', 'punct-event', 'punct-when', 'punct-reply',
   'blank-name', 'blank-event', 'blank-when', 'blank-venue', 'blank-reply',
   'field-name', 'field-venue', 'field-reply', 'in-name', 'in-venue', 'in-reply', 'label-reply',
   'reply-msg', 'note-wrap', 'in-note', 'note-count', 'add-note', 'add-note-hint', 'saved', 'website',
@@ -36,7 +39,7 @@ const el = {};
 
 /* ---------- state ---------- */
 
-const blankState = () => ({ name: '', event: '', when: '', venue: '', channel: 'phone', phone: '', instagram: '', note: '', noteOpen: false });
+const blankState = () => ({ name: '', event: '', when: '', venue: '', phone: '', email: '', note: '', noteOpen: false });
 let state = blankState();
 
 const ui = {
@@ -66,8 +69,8 @@ function load() {
   try { d = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (e) { d = null; }
   if (!d || typeof d !== 'object') return;
   const s = blankState();
-  // Phone numbers only since 10 Dec 2026: a letter saved with an Instagram handle comes back asking for a number.
-  ['name', 'venue', 'phone', 'note'].forEach((k) => { if (typeof d[k] === 'string') s[k] = d[k]; });
+  // A letter saved with the other way to reply comes back asking for this one. The rest of it is kept.
+  ['name', 'venue', 'phone', 'email', 'note'].forEach((k) => { if (typeof d[k] === 'string') s[k] = d[k]; });
   if (EVENTS.includes(d.event)) s.event = d.event;
   if (typeof d.when === 'string' && whenProblem(d.when) === '') s.when = d.when;
   s.noteOpen = !!s.note;
@@ -122,8 +125,10 @@ function article(ev) {
 /** "Aroha & Sam" or "Aroha and Sam" write as we, anyone else as I. */
 const venueUnsure = () => state.venue.trim() === VENUE_UNSURE;
 const isPlural = () => /&|\sand\s/i.test(state.name);
-const replyValue = () => (state.channel === 'phone' ? state.phone : state.instagram);
-const igClean = (h) => String(h || '').trim().replace(/^@+/, '');
+const byEmail = REPLY_BY === 'email';
+const replyValue = () => state[REPLY_BY].trim();
+/** "Email me at", "Email us at" for two people, or "Call or text". */
+const replyWords = () => (byEmail ? 'Email ' + (isPlural() ? 'us' : 'me') + ' at' : 'Call or text');
 const cleanPhone = (p) => String(p || '').replace(/[\s()-]/g, '');
 
 function isEmpty(field) {
@@ -131,7 +136,7 @@ function isEmpty(field) {
   if (field === 'event') return !state.event;
   if (field === 'when') return !state.when;
   if (field === 'venue') return !state.venue.trim();
-  if (field === 'reply') return state.channel === 'phone' ? !state.phone.trim() : !igClean(state.instagram);
+  if (field === 'reply') return !replyValue();
   return true;
 }
 const filledCount = () => ORDER.filter((f) => !isEmpty(f)).length;
@@ -139,17 +144,11 @@ const filledCount = () => ORDER.filter((f) => !isEmpty(f)).length;
 /* ---------- validation ---------- */
 
 function replyProblem() {
-  const v = replyValue().trim();
-  if (state.channel === 'phone') {
-    if (!v) return { kind: 'missing' };
-    return /^(\+?64|0)\d{7,10}$/.test(cleanPhone(v)) ? null : { kind: 'invalid', msg: 'Add a NZ phone number, like 021 123 4567.' };
-  }
-  const h = igClean(v);
-  if (!h) return { kind: 'missing' };
-  if (/^[A-Za-z0-9._]{1,30}$/.test(h)) return null;
-  if (/\s/.test(h)) return { kind: 'invalid', msg: 'Instagram handles have no spaces.' };
-  if (h.length > 30) return { kind: 'invalid', msg: 'Instagram handles are 30 characters or fewer.' };
-  return { kind: 'invalid', msg: 'Instagram handles only use letters, numbers, dots and underscores.' };
+  const v = replyValue();
+  if (!v) return { kind: 'missing' };
+  if (!byEmail) return /^(\+?64|0)\d{7,10}$/.test(cleanPhone(v)) ? null : { kind: 'invalid', msg: 'Add a NZ phone number, like 021 123 4567.' };
+  if (emailFix(v)) return { kind: 'invalid', msg: 'Did you mean ' + emailFix(v) + '?' };
+  return EMAIL_OK.test(v) ? null : { kind: 'invalid', msg: 'Add your full email, like name@example.com.' };
 }
 
 function problems() {
@@ -163,7 +162,7 @@ function problems() {
   if (!venue) out.push({ field: 'venue', kind: 'missing', label: 'your venue' });
   else if (venue.length < 2) out.push({ field: 'venue', kind: 'invalid', msg: VENUE_MSG });
   const rp = replyProblem();
-  if (rp) out.push({ field: 'reply', kind: rp.kind, msg: rp.msg, label: state.channel === 'phone' ? 'your phone number' : 'your Instagram handle' });
+  if (rp) out.push({ field: 'reply', kind: rp.kind, msg: rp.msg, label: byEmail ? 'your email' : 'your phone number' });
   return out;
 }
 
@@ -172,13 +171,22 @@ function joinAnd(list) {
   return list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
 }
 
-/** Instagram one-tap fix: "aroha sam" or "aroha. sam" becomes "aroha.sam". */
-function igFix(v) {
-  const fixed = igClean(v)
-    .replace(/\s*([._])\s*/g, '$1')
-    .replace(/\s+/g, '.')
-    .replace(/[^A-Za-z0-9._]/g, '');
-  return fixed && fixed.length <= 30 && fixed !== igClean(v) ? fixed : '';
+const EMAIL_OK = /^[^\s@<>",;]+@[^\s@<>"',;.]+(\.[^\s@<>"',;.]+)*\.[A-Za-z]{2,}$/;
+const EMAIL_SLIPS = [
+  [/^(gmial|gmai|gmal|gmil|gamil|gnail|gmaill|gmail)\.(com|co|con|cm|comm|om)$/, 'gmail.com'],
+  [/^(hotmial|hotmai|hotmal|hotmil|hotmail)\.(com|co|con|cm|comm)$/, 'hotmail.com'],
+  [/^(outlok|outloo|outlook)\.(com|co|con|cm|comm)$/, 'outlook.com'],
+  [/^(iclod|icoud|icloud)\.(com|co|con|cm|comm)$/, 'icloud.com'],
+  [/^(yaho|yahooo|yahoo)\.(com|con|cm|comm)$/, 'yahoo.com'],
+  [/^(extra|xtr|xtra)\.co\.(nz|n|mz)$/, 'xtra.co.nz']
+];
+/** One-tap fix for a slip in the email, as a wrong one can't be answered: "aroha@gmial.con" becomes "aroha@gmail.com". '' if none. */
+function emailFix(v) {
+  const m = /^([^\s@]+)@([^\s@]+)$/.exec(v.replace(/\s+/g, '').replace(/[.,]+$/, '').replace(/,/g, '.'));
+  if (!m) return '';
+  const slip = EMAIL_SLIPS.find(([re]) => re.test(m[2].toLowerCase()));
+  const fixed = m[1] + '@' + (slip ? slip[1] : m[2]);
+  return fixed.toLowerCase() !== v.toLowerCase() && EMAIL_OK.test(fixed) ? fixed : '';
 }
 
 /* ---------- small helpers ---------- */
@@ -209,7 +217,8 @@ function toast(msg) {
 
 /* ---------- render ---------- */
 
-const FIELD_NAME = { name: 'Your name', event: 'Event', when: 'Date', venue: 'Your venue', reply: 'Your number' };
+const REPLY_HINT = byEmail ? 'your email' : 'your number';
+const FIELD_NAME = { name: 'Your name', event: 'Event', when: 'Date', venue: 'Your venue', reply: byEmail ? 'Your email' : 'Your number' };
 
 function paintBlank(btn, field, o) {
   btn.className = 'blank' + (o.pick ? ' blank--pick' : '') + (o.filled ? ' is-filled' : '') +
@@ -221,7 +230,7 @@ function paintBlank(btn, field, o) {
   t.textContent = o.text;
   btn.appendChild(t);
   if (o.pick && !o.error) btn.appendChild(icon(o.active ? 'chev-up' : 'chev-down'));
-  const name = field === 'reply' && state.channel === 'instagram' ? 'Your Instagram handle' : FIELD_NAME[field];
+  const name = FIELD_NAME[field];
   btn.setAttribute('aria-label', o.filled ? name + ': ' + o.text + (o.error ? ', needs fixing' : '') : name + ', ' + (o.error ? o.text + ', needs filling in' : 'empty'));
   btn.disabled = ui.sending;
 }
@@ -243,7 +252,8 @@ function render() {
   el.connWhen.textContent = state.when === 'not-sure' ? ' ' : !state.when || isExact(state.when) ? ' on ' : ' around ';
   el.punctWhen.textContent = venueUnsure() || state.when === 'not-sure' ? ',' : '';
   el.connVenue.textContent = venueUnsure() ? ' ' : ' at ';
-  el.connReply.textContent = state.channel === 'phone' ? 'Call or text' : 'Reply to';
+  el.connReply.textContent = replyWords();
+  el.punctReply.textContent = byEmail ? '' : '.'; // a long email would push the full stop onto a line of its own
 
   // blanks
   paintBlank(el.blankName, 'name', {
@@ -260,10 +270,8 @@ function render() {
   paintBlank(el.blankVenue, 'venue', {
     text: venueUnsure() ? 'venue still to decide' : state.venue.trim() || 'your venue', filled: !isEmpty('venue'), error: !!bad.venue
   });
-  const rv = state.channel === 'phone' ? state.phone.trim() : igClean(state.instagram);
   paintBlank(el.blankReply, 'reply', {
-    text: rv ? (state.channel === 'phone' ? rv : '@' + rv) : state.channel === 'phone' ? 'your number' : 'your handle',
-    filled: !!rv, error: !!bad.reply
+    text: replyValue() || REPLY_HINT, filled: !isEmpty('reply'), error: !!bad.reply
   });
 
   // text fields swap in for their blanks
@@ -335,11 +343,9 @@ function renderReplyMsg(problem) {
   if (ui.editing !== 'reply') return;
   let msg = '';
   let fix = '';
-  if (state.channel === 'instagram') {
-    const p = replyProblem();
-    if (p && p.kind === 'invalid') { msg = p.msg; fix = igFix(state.instagram); }
-  } else if (problem && problem.kind === 'invalid') {
+  if (problem && problem.kind === 'invalid') {
     msg = problem.msg;
+    fix = byEmail ? emailFix(replyValue()) : '';
   }
   if (!msg) return;
   box.appendChild(document.createTextNode(msg + ' '));
@@ -347,10 +353,10 @@ function renderReplyMsg(problem) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'fix-btn keep-focus';
-    b.textContent = 'Use @' + fix;
+    b.textContent = 'Use ' + fix;
     b.addEventListener('mousedown', (e) => e.preventDefault());
     b.addEventListener('click', () => {
-      state.instagram = fix;
+      state.email = fix;
       el.inReply.value = fix;
       syncGrow(el.inReply);
       save();
@@ -528,12 +534,8 @@ function letterTarget() {
   if (need > el.page.offsetHeight) el.page.style.minHeight = need + 'px';
   return target;
 }
-/** The Phone / Instagram switch used to sit under the number and needed room above the keyboard. It is gone (10 Dec 2026). */
-function replyTarget(target) {
-  return target;
-}
 function scrollToLetter(smooth, field) {
-  const target = field === 'reply' ? replyTarget(letterTarget()) : letterTarget();
+  const target = letterTarget();
   if (Math.abs(window.scrollY - target) < 4) return; // already there (placed behind the sheet)
   window.scrollTo({ top: target, behavior: smooth && !reduceMotion() ? 'smooth' : 'auto' });
 }
@@ -553,28 +555,18 @@ function syncGrow(input) {
   g.classList.toggle('is-empty', !input.value);
 }
 
+/** Text, not type="email", which can't have its cursor placed at the end. inputMode brings up the email keyboard. */
 function configureReplyInput() {
   const i = el.inReply;
-  if (state.channel === 'phone') {
-    i.type = 'tel';
-    i.inputMode = 'tel';
-    i.autocomplete = 'tel';
-    i.maxLength = 20;
-    i.placeholder = 'your number';
-    i.removeAttribute('autocapitalize');
-    i.spellcheck = false;
-    el.labelReply.textContent = 'Your phone number';
-  } else {
-    i.type = 'text';
-    i.inputMode = 'text';
-    i.autocomplete = 'off';
-    i.maxLength = 31;
-    i.placeholder = 'your handle';
-    i.setAttribute('autocapitalize', 'none');
-    i.setAttribute('autocorrect', 'off');
-    i.spellcheck = false;
-    el.labelReply.textContent = 'Your Instagram handle';
-  }
+  i.type = byEmail ? 'text' : 'tel';
+  i.inputMode = byEmail ? 'email' : 'tel';
+  i.autocomplete = byEmail ? 'email' : 'tel';
+  i.maxLength = byEmail ? 80 : 20;
+  i.placeholder = REPLY_HINT;
+  i.setAttribute('autocapitalize', 'none');
+  i.setAttribute('autocorrect', 'off');
+  i.spellcheck = false;
+  el.labelReply.textContent = byEmail ? 'Your email address' : 'Your phone number';
 }
 
 function startEdit(field, keyboardUp) {
@@ -593,7 +585,7 @@ function startEdit(field, keyboardUp) {
   } else if (field === 'reply') {
     input = el.inReply;
     configureReplyInput();
-    input.value = state.channel === 'phone' ? state.phone : igClean(state.instagram);
+    input.value = state[REPLY_BY];
   } else {
     input = el.inNote;
     state.noteOpen = true;
@@ -619,10 +611,7 @@ function endEdit() {
   if (!f) return;
   if (f === 'name') state.name = el.inName.value.trim();
   if (f === 'venue') state.venue = el.inVenue.value.trim();
-  if (f === 'reply') {
-    if (state.channel === 'phone') state.phone = el.inReply.value.trim();
-    else state.instagram = igClean(el.inReply.value);
-  }
+  if (f === 'reply') state[REPLY_BY] = el.inReply.value.trim();
   if (f === 'note') {
     state.note = el.inNote.value.replace(/\s+$/, '');
     if (!state.note.trim()) { state.note = ''; state.noteOpen = false; }
@@ -880,9 +869,8 @@ function closeSheet(after) {
 function holdKeyboard(field) {
   if (!isTouch() || !canAnimate()) return; // without the slide the field is focused straight away
   const p = el.kbProxy;
-  const phone = field === 'reply' && state.channel === 'phone';
-  p.type = phone ? 'tel' : 'text';
-  p.inputMode = phone ? 'tel' : 'text';
+  p.type = field === 'reply' && !byEmail ? 'tel' : 'text';
+  p.inputMode = field !== 'reply' ? 'text' : byEmail ? 'email' : 'tel';
   p.disabled = false;
   p.focus({ preventScroll: true });
 }
@@ -1018,7 +1006,7 @@ function letterSegments() {
   if (state.when === 'not-sure') { t(', '); b(whenText(state.when)); } else { t(isExact(state.when) ? ' on ' : ' around '); b(whenText(state.when)); }
   if (venueUnsure()) { t(', '); b('venue still to decide'); } else { t(state.when === 'not-sure' ? ', at ' : ' at '); b(state.venue.trim()); }
   t('. ');
-  if (state.channel === 'phone') { t('Call or text '); b(state.phone.trim()); } else { t('Reply to '); b('@' + igClean(state.instagram)); }
+  t(replyWords() + ' '); b(replyValue());
   t('.');
   return s;
 }
@@ -1065,9 +1053,7 @@ async function submit() {
     event: state.event,
     when: state.when,
     venue: state.venue.trim(),
-    channel: state.channel,
-    phone: state.channel === 'phone' ? state.phone.trim() : '',
-    instagram: state.channel === 'instagram' ? igClean(state.instagram) : '',
+    reply: replyValue(),
     note: state.note.trim(),
     website: el.website.value
   };
@@ -1097,7 +1083,7 @@ async function submit() {
 }
 
 /**
- * The enquiry worded the way the Enquiries tab holds it: "Phone 021…" or "Instagram @…", "12 December 2026" or
+ * The enquiry worded the way the Enquiries tab holds it: "Phone 021…" or the email on its own, "12 December 2026" or
  * "February 2027", and the venue on the message's first line. website is the hidden spam trap: the script saves
  * nothing when it is filled in.
  */
@@ -1106,7 +1092,7 @@ function enquiryArg(p) {
   const date = p.when === 'not-sure' || !m ? 'Not sure yet' : (m[3] ? Number(m[3]) + ' ' : '') + MONTHS[Number(m[2]) - 1] + ' ' + m[1];
   return {
     name: p.name,
-    contact: p.channel === 'phone' ? 'Phone ' + cleanPhone(p.phone) : 'Instagram @' + p.instagram,
+    contact: byEmail ? p.reply : 'Phone ' + cleanPhone(p.reply),
     type: p.event,
     date: date,
     message: [p.venue ? 'Venue: ' + p.venue : '', p.note].filter(Boolean).join('\n'),
@@ -1128,10 +1114,9 @@ function showFailed(serverMsg) {
 
 function showSent() {
   const name = state.name.trim();
-  const ok = state.channel === 'phone'
-    ? "We'll text or call you on <b>" + esc(state.phone.trim()) + '</b>'
-    : "We'll message you on Instagram at <b>@" + esc(igClean(state.instagram)) + '</b>';
-  el.okText.innerHTML = 'Thanks, ' + esc(name) + '. ' + ok + ', usually the same evening and always within a day.';
+  const ok = (byEmail ? "We'll email you at" : "We'll text or call you on") + ' <b>' + esc(replyValue()) + '</b>';
+  el.okText.innerHTML = 'Thanks, ' + esc(name) + '. ' + ok + ', usually the same evening and always within a day.' +
+    (byEmail ? ' Check your junk folder if you can\u2019t see it.' : '');
   el.receiptText.innerHTML = '"' + letterHTML() + '"';
   const note = state.note.trim();
   el.receiptNote.hidden = !note;
@@ -1201,8 +1186,7 @@ function wire() {
     render();
   });
   el.inReply.addEventListener('input', () => {
-    if (state.channel === 'phone') state.phone = el.inReply.value;
-    else state.instagram = el.inReply.value;
+    state[REPLY_BY] = el.inReply.value;
     syncGrow(el.inReply);
     save();
     render();

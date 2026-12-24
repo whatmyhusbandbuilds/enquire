@@ -57,5 +57,5 @@ The alert email goes to the address in the script property `ALERT_TO` (addresses
 
 - Each letter is saved on the person's phone as they type, so a reload or a dropped connection loses nothing. It is cleared once the enquiry is sent.
 - If sending fails, people can try again or tap "Copy & send as a DM", which copies their letter and opens a DM to @whatmyhusbandbuilds.
-- People give a phone number only. The Phone / Instagram switch under the number was taken out on 10 Dec 2026, so every enquiry can be called or texted. A letter saved on someone's phone with an Instagram handle comes back asking for a number.
+- People give one way to reach them: their email (since 25 Dec 2026). To ask for a phone number again, change `REPLY_BY` at the top of `docs/app.js` from `'email'` to `'phone'`. An email with a common slip (gmial.com, .con) gets a one-tap fix. A letter saved on someone's phone the other way comes back asking for this one, with the rest kept.
 - No analytics or trackers.
